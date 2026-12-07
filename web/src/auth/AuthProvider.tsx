@@ -22,11 +22,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
 
   useEffect(() => {
+    let hadUser = false
     const sync = () => {
       const u = currentUser()
       setUser(u)
       // Never leave a previous user's cached data visible to the next session.
-      if (!u) queryClient.clear()
+      // Only when a session was actually lost: the first guest sync at startup
+      // must not wipe public queries that are already in flight.
+      if (!u && hadUser) queryClient.clear()
+      hadUser = u !== null
       setStatus(u ? 'authenticated' : 'guest')
     }
     const off = onSessionChange(sync)

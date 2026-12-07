@@ -2,6 +2,8 @@ import { Navigate, type RouteObject } from 'react-router-dom'
 import { Layout } from '@/components/Layout'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { RegisterPage } from '@/pages/auth/RegisterPage'
+import { JobDetailPage } from '@/pages/public/JobDetailPage'
+import { JobsPage } from '@/pages/public/JobsPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 
 // Later tasks add routes to Layout's children (before the "*" catch-all).
@@ -13,6 +15,8 @@ export const routes: RouteObject[] = [
       { index: true, element: <Navigate to="/jobs" replace /> },
       { path: 'login', element: <LoginPage /> },
       { path: 'register', element: <RegisterPage /> },
+      { path: 'jobs', element: <JobsPage /> },
+      { path: 'jobs/:id', element: <JobDetailPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
