@@ -9,3 +9,7 @@ afterEach(() => {
   server.resetHandlers()
 })
 afterAll(() => server.close())
+
+// Session state is module-level; reset between tests.
+import { setAccessToken } from '@/auth/session'
+afterEach(() => setAccessToken(null))

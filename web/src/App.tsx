@@ -1,16 +1,20 @@
-import { Route, Routes } from 'react-router-dom'
+import { useState } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { createBrowserRouter, RouterProvider } from 'react-router-dom'
+import { AuthProvider } from '@/auth/AuthProvider'
+import { ToastProvider } from '@/components/Toast'
+import { routes } from '@/router'
 
 export default function App() {
+  const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } }))
+  const [router] = useState(() => createBrowserRouter(routes))
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white px-6 py-3">
-        <span className="text-lg font-semibold">SmartHire</span>
-      </header>
-      <main className="p-6">
-        <Routes>
-          <Route path="*" element={<p>Đang xây dựng…</p>} />
-        </Routes>
-      </main>
-    </div>
+    <QueryClientProvider client={queryClient}>
+      <ToastProvider>
+        <AuthProvider>
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </ToastProvider>
+    </QueryClientProvider>
   )
 }
