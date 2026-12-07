@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
+import { useAuth } from '@/auth/AuthProvider'
 import { api } from '@/api/client'
 import { ApiError, errorMessage, unwrap } from '@/api/errors'
 import { useNotifications } from '@/components/NotificationBell'
@@ -10,7 +11,8 @@ import { Spinner } from '@/components/ui/Spinner'
 import { useToast } from '@/components/Toast'
 import { formatDate } from '@/lib/format'
 
-function targetOf(data: Record<string, string> | undefined): string | null {
+function targetOf(data: Record<string, string> | undefined, role?: string): string | null {
+  if (role === 'recruiter') return data?.job_id ? `/recruiter/jobs/${data.job_id}` : null
   if (data?.cv_id) return `/me/cvs/${data.cv_id}`
   if (data?.application_id) return '/me/applications'
   if (data?.job_id) return `/jobs/${data.job_id}`
@@ -18,6 +20,7 @@ function targetOf(data: Record<string, string> | undefined): string | null {
 }
 
 export function NotificationsPage() {
+  const { user } = useAuth()
   const query = useNotifications()
   const queryClient = useQueryClient()
   const toast = useToast()
@@ -45,7 +48,7 @@ export function NotificationsPage() {
         <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
           {query.data.notifications.map((n) => {
             const unread = n.read_at == null
-            const to = targetOf(n.data)
+            const to = targetOf(n.data, user?.role)
             return (
               <li key={n.id} className="flex items-start justify-between gap-3 p-4">
                 <div className="space-y-1">

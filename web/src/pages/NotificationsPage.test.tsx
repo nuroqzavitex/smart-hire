@@ -44,4 +44,23 @@ describe('NotificationsPage', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Đánh dấu đã đọc' })).not.toBeInTheDocument())
     expect(read).toBe(true)
   })
+
+  it('links recruiter notifications to the recruiter job page', async () => {
+    const token = makeJwt({ sub: 'r1', role: 'recruiter' })
+    setAccessToken(token)
+    server.use(
+      http.post(`${B}/v1/auth/refresh`, () => HttpResponse.json({ access_token: token, expires_in: 900 })),
+      http.post(`${B}/v1/ws/ticket`, () => HttpResponse.json({}, { status: 500 })),
+      http.get(`${B}/v1/notifications`, () =>
+        HttpResponse.json({
+          notifications: [
+            { id: 'n2', type: 'application_received', title: 'Đơn mới', data: { application_id: 'a1', job_id: 'j7' }, read_at: '2026-01-02T00:00:00Z' },
+          ],
+        }),
+      ),
+    )
+    renderApp(['/notifications'])
+    expect(await screen.findByText('Đơn mới')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Xem' })).toHaveAttribute('href', '/recruiter/jobs/j7')
+  })
 })
