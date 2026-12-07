@@ -1,5 +1,5 @@
 .PHONY: bootstrap proto proto-deps openapi lint sqlc test test-int cover-auth cover-job cover-candidate cover-application cover-notification \
-	ai-sync ai-lint ai-test ai-test-int ai-cover minio-image opensearch-image infra-up obs-up up down down-v migrate seed smoke chaos-ai obs-check db-init search-rebuild search-reconcile logs web-install web-dev web-test web-lint web-gen
+	ai-sync ai-lint ai-test ai-test-int ai-cover minio-image opensearch-image infra-up obs-up up down down-v migrate seed smoke chaos-ai obs-check db-init search-rebuild search-reconcile logs web-up web-install web-dev web-test web-lint web-gen
 
 # Compose stack (deploy/docker), project name smarthire. Paths are absolute
 # and MSYS_NO_PATHCONV stops Git Bash on Windows from rewriting them.
@@ -10,6 +10,7 @@ COMPOSE := MSYS_NO_PATHCONV=1 docker compose -p smarthire \
 	-f $(COMPOSE_DIR)/docker-compose.obs.yml \
 	-f $(COMPOSE_DIR)/docker-compose.yml
 GATEWAY_URL ?= http://localhost:8080
+WEB_URL ?= http://localhost:3001
 SMOKE_ORIGIN ?= http://localhost:3001
 # Redpanda dev listener; an IPv4 literal because the port is published on
 # 127.0.0.1 only and localhost may resolve to ::1.
@@ -150,6 +151,15 @@ up:
 		sleep 1; \
 	done; \
 	echo "notification service did not become reachable"; $(COMPOSE) logs --tail=50 notification gateway; exit 1
+	@echo "waiting for web at $(WEB_URL)"; \
+	for i in $$(seq 1 60); do \
+		curl -fsS -o /dev/null $(WEB_URL)/ && { echo "web is up"; exit 0; }; \
+		sleep 1; \
+	done; \
+	echo "web did not become reachable"; $(COMPOSE) logs --tail=50 web; exit 1
+
+web-up:
+	$(COMPOSE) up -d --build web
 
 down:
 	$(COMPOSE) --profile tools down

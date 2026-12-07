@@ -365,6 +365,20 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # M5 web app: Vite build served by unprivileged nginx on 8080.
+  web:
+    build:
+      context: ../../web
+      args:
+        VITE_API_BASE_URL: http://localhost:8080
+    image: smarthire/web:dev
+    ports:
+      - "127.0.0.1:3001:8080"
+    depends_on:
+      gateway:
+        condition: service_started
+    restart: unless-stopped
+
 networks:
   default:
     name: smarthire
