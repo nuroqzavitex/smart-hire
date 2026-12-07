@@ -9,6 +9,7 @@ export default mergeConfig(
       globals: true,
       setupFiles: ['./src/test/setup.ts'],
       include: ['src/**/*.test.{ts,tsx}'],
+      exclude: ['e2e/**', 'node_modules/**'],
       coverage: {
         provider: 'v8',
         include: ['src/**'],

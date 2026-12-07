@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '@/api/client'
 import { ApiError, errorMessage, unwrap } from '@/api/errors'
@@ -8,11 +9,19 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Spinner } from '@/components/ui/Spinner'
 import { formatSalaryRange } from '@/lib/format'
+import { CV_POLL_MAX_MS, CV_POLL_MS } from './polling'
 
 export function RecommendedJobs({ cvId }: { cvId: string }) {
+  const [startedAt] = useState(() => Date.now())
   const query = useQuery({
     queryKey: ['cv-recommended', cvId],
     queryFn: async () => unwrap(await api.GET('/v1/cvs/{id}/recommended-jobs', { params: { path: { id: cvId } } })),
+    // Matching finishes some time after the CV is parsed and no realtime event reaches the
+    // candidate, so poll while the list is still empty (capped like the parse polling).
+    refetchInterval: (q) => {
+      if (!q.state.data || q.state.data.jobs?.length) return false
+      return Date.now() - startedAt < CV_POLL_MAX_MS ? CV_POLL_MS : false
+    },
   })
   if (query.isPending) return <Spinner />
   if (query.isError) {

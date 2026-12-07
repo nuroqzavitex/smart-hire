@@ -95,6 +95,47 @@ describe('CvDetailPage', () => {
       expect(gets).toBe(2)
     })
 
+    it('RecommendedJobs polls while the list is empty, then stops', async () => {
+      // Matching finishes after the CV turns PARSED and no realtime event reaches the candidate.
+      login()
+      let gets = 0
+      server.use(
+        http.get(`${API}/cvs/cv1`, () => HttpResponse.json(parsedCv())),
+        http.get(`${API}/cvs/cv1/recommended-jobs`, () => {
+          gets++
+          return HttpResponse.json({ jobs: gets >= 2 ? [{ job_id: 'j1', title: 'Backend Go', score: 70 }] : [] })
+        }),
+      )
+      renderApp(['/me/cvs/cv1'])
+      expect(await screen.findByText('Chưa có việc làm phù hợp')).toBeInTheDocument()
+      expect(gets).toBe(1)
+      await act(() => vi.advanceTimersByTimeAsync(5000))
+      expect(await screen.findByRole('link', { name: 'Backend Go' })).toBeInTheDocument()
+      expect(gets).toBe(2)
+      await act(() => vi.advanceTimersByTimeAsync(30000))
+      expect(gets).toBe(2)
+    })
+
+    it('RecommendedJobs stops polling an empty list after 2 minutes', async () => {
+      login()
+      let gets = 0
+      server.use(
+        http.get(`${API}/cvs/cv1`, () => HttpResponse.json(parsedCv())),
+        http.get(`${API}/cvs/cv1/recommended-jobs`, () => {
+          gets++
+          return HttpResponse.json({ jobs: [] })
+        }),
+      )
+      renderApp(['/me/cvs/cv1'])
+      await waitFor(() => expect(gets).toBe(1))
+      await act(() => vi.advanceTimersByTimeAsync(125_000))
+      const atStop = gets
+      expect(atStop).toBeGreaterThan(20)
+      expect(atStop).toBeLessThanOrEqual(26)
+      await act(() => vi.advanceTimersByTimeAsync(60_000))
+      expect(gets).toBe(atStop)
+    })
+
     it('stops polling after 2 minutes', async () => {
       login()
       let gets = 0

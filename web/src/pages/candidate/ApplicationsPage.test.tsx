@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { makeJwt } from '@/test/jwt'
 import { renderApp } from '@/test/render'
@@ -11,6 +11,8 @@ function setup(applications: unknown[]) {
     http.post(`${API}/auth/refresh`, () =>
       HttpResponse.json({ access_token: makeJwt({ sub: 'u1', role: 'candidate' }), expires_in: 900 }),
     ),
+    http.post(`${API}/ws/ticket`, () => HttpResponse.json({}, { status: 500 })),
+    http.get(`${API}/notifications`, () => HttpResponse.json({ notifications: [] })),
     http.get(`${API}/applications`, () => HttpResponse.json({ applications })),
     http.get(`${API}/jobs/j1`, () => HttpResponse.json({ id: 'j1', title: 'Backend Go' })),
     http.get(`${API}/jobs/j2`, () =>
@@ -50,5 +52,54 @@ describe('ApplicationsPage', () => {
     setup([])
     renderApp(['/me/applications'])
     expect(await screen.findByText(/chưa ứng tuyển/)).toBeInTheDocument()
+  })
+
+  describe('polling', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('ApplicationsPage polls while an application is being scored', async () => {
+      // Scoring is a system transition: no notification reaches the candidate.
+      let gets = 0
+      setup([])
+      server.use(
+        http.get(`${API}/applications`, () => {
+          gets++
+          const status = gets >= 2 ? 'APPLICATION_STATUS_SCREENED' : 'APPLICATION_STATUS_PENDING'
+          return HttpResponse.json({ applications: [{ id: 'a1', job_id: 'j1', status }] })
+        }),
+      )
+      renderApp(['/me/applications'])
+      expect(await screen.findByText('Đang chấm điểm…')).toBeInTheDocument()
+      expect(gets).toBe(1)
+      await act(() => vi.advanceTimersByTimeAsync(5000))
+      expect(await screen.findByText('Đã chấm điểm')).toBeInTheDocument()
+      expect(gets).toBe(2)
+      await act(() => vi.advanceTimersByTimeAsync(30000))
+      expect(gets).toBe(2)
+    })
+
+    it('ApplicationsPage stops polling after 2 minutes', async () => {
+      let gets = 0
+      setup([])
+      server.use(
+        http.get(`${API}/applications`, () => {
+          gets++
+          return HttpResponse.json({ applications: [{ id: 'a1', job_id: 'j1', status: 'APPLICATION_STATUS_SCREENING' }] })
+        }),
+      )
+      renderApp(['/me/applications'])
+      await waitFor(() => expect(gets).toBe(1))
+      await act(() => vi.advanceTimersByTimeAsync(125_000))
+      const atStop = gets
+      expect(atStop).toBeGreaterThan(20)
+      expect(atStop).toBeLessThanOrEqual(26)
+      await act(() => vi.advanceTimersByTimeAsync(60_000))
+      expect(gets).toBe(atStop)
+    })
   })
 })

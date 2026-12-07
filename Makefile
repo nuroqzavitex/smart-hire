@@ -1,5 +1,5 @@
 .PHONY: bootstrap proto proto-deps openapi lint sqlc test test-int cover-auth cover-job cover-candidate cover-application cover-notification \
-	ai-sync ai-lint ai-test ai-test-int ai-cover minio-image opensearch-image infra-up obs-up up down down-v migrate seed smoke chaos-ai obs-check db-init search-rebuild search-reconcile logs web-up web-install web-dev web-test web-lint web-gen
+	ai-sync ai-lint ai-test ai-test-int ai-cover minio-image opensearch-image infra-up obs-up up down down-v migrate seed smoke chaos-ai obs-check db-init search-rebuild search-reconcile logs web-up web-install web-dev web-test web-lint web-gen e2e
 
 # Compose stack (deploy/docker), project name smarthire. Paths are absolute
 # and MSYS_NO_PATHCONV stops Git Bash on Windows from rewriting them.
@@ -239,3 +239,8 @@ web-lint:
 
 web-gen:
 	cd web && pnpm gen:api
+
+# Playwright E2E against the running stack (web at http://localhost:3001, override with E2E_BASE_URL).
+# Needs `make infra-up obs-up up migrate` first.
+e2e:
+	cd web && pnpm exec playwright install chromium && pnpm e2e

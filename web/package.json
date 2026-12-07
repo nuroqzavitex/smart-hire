@@ -11,7 +11,7 @@
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "gen:api": "node scripts/gen-api.mjs",
-    "e2e": "echo \"e2e is wired in Task 9\""
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.6",
@@ -21,7 +21,9 @@
     "react-router-dom": "7.18.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",

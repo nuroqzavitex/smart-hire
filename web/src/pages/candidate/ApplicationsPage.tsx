@@ -1,4 +1,5 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '@/api/client'
 import { ApiError, errorMessage, unwrap } from '@/api/errors'
@@ -9,8 +10,11 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Spinner } from '@/components/ui/Spinner'
 import { formatDate } from '@/lib/format'
+import { CV_POLL_MAX_MS, CV_POLL_MS } from './polling'
 
 type Application = components['schemas']['v1Application']
+
+const SCORING = new Set(['APPLICATION_STATUS_PENDING', 'APPLICATION_STATUS_SCREENING'])
 
 function note(a: Application): string | null {
   if (a.status === 'APPLICATION_STATUS_NEEDS_MANUAL_REVIEW') {
@@ -22,9 +26,16 @@ function note(a: Application): string | null {
 }
 
 export function ApplicationsPage() {
+  const [startedAt] = useState(() => Date.now())
   const query = useQuery({
     queryKey: ['applications', {}],
     queryFn: async () => unwrap(await api.GET('/v1/applications', {})),
+    // Scoring is a system transition that sends the candidate no notification: poll until it ends.
+    refetchInterval: (q) => {
+      const scoring = q.state.data?.applications?.some((a) => SCORING.has(a.status ?? ''))
+      if (!scoring) return false
+      return Date.now() - startedAt < CV_POLL_MAX_MS ? CV_POLL_MS : false
+    },
   })
   const apps = query.data?.applications ?? []
   const jobIds = [...new Set(apps.map((a) => a.job_id ?? '').filter(Boolean))]

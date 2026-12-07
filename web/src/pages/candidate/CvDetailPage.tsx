@@ -9,11 +9,9 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Spinner } from '@/components/ui/Spinner'
 import { ParsedCvForm } from './ParsedCvForm'
+import { CV_POLL_MAX_MS, CV_POLL_MS } from './polling'
 import { ParsedCvReadonly } from './ParsedCvReadonly'
 import { RecommendedJobs } from './RecommendedJobs'
-
-export const CV_POLL_MS = 5000
-export const CV_POLL_MAX_MS = 2 * 60 * 1000
 
 export function CvDetailPage() {
   const { id = '' } = useParams()
