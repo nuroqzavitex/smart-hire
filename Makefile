@@ -1,5 +1,5 @@
 .PHONY: bootstrap proto proto-deps openapi lint sqlc test test-int cover-auth cover-job cover-candidate cover-application cover-notification \
-	ai-sync ai-lint ai-test ai-test-int ai-cover minio-image opensearch-image infra-up obs-up up down down-v migrate seed smoke chaos-ai obs-check db-init search-rebuild search-reconcile logs
+	ai-sync ai-lint ai-test ai-test-int ai-cover minio-image opensearch-image infra-up obs-up up down down-v migrate seed smoke chaos-ai obs-check db-init search-rebuild search-reconcile logs web-install web-dev web-test web-lint web-gen
 
 # Compose stack (deploy/docker), project name smarthire. Paths are absolute
 # and MSYS_NO_PATHCONV stops Git Bash on Windows from rewriting them.
@@ -213,3 +213,19 @@ chaos-ai:
 
 logs:
 	$(COMPOSE) logs -f --tail=100
+
+# Web app (web/, Vite + React). Needs Node and pnpm.
+web-install:
+	cd web && pnpm install --frozen-lockfile
+
+web-dev:
+	cd web && pnpm dev
+
+web-test:
+	cd web && pnpm coverage
+
+web-lint:
+	cd web && pnpm lint
+
+web-gen:
+	cd web && pnpm gen:api
