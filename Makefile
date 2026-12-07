@@ -1,5 +1,6 @@
 .PHONY: bootstrap proto proto-deps openapi lint sqlc test test-int cover-auth cover-job cover-candidate cover-application cover-notification \
-	ai-sync ai-lint ai-test ai-test-int ai-cover minio-image opensearch-image infra-up obs-up up down down-v migrate seed smoke chaos-ai obs-check db-init search-rebuild search-reconcile logs web-up web-install web-dev web-test web-lint web-gen e2e
+	ai-sync ai-lint ai-test ai-test-int ai-cover minio-image opensearch-image infra-up obs-up up down down-v migrate seed smoke chaos-ai obs-check db-init search-rebuild search-reconcile logs web-up web-install web-dev web-test web-lint web-gen e2e \
+	load load-read load-submit
 
 # Compose stack (deploy/docker), project name smarthire. Paths are absolute
 # and MSYS_NO_PATHCONV stops Git Bash on Windows from rewriting them.
@@ -219,6 +220,57 @@ chaos-ai:
 		fi; \
 	fi; \
 	$(COMPOSE) start ai-api; \
+	exit $$status
+
+# k6 load tests (spec M5 §6) run in the grafana/k6 image on the Compose
+# network against the gateway; summaries go to load/k6/out/ (gitignored).
+# pwd -W gives Git Bash on Windows a Docker-friendly path; plain pwd elsewhere.
+K6 := MSYS_NO_PATHCONV=1 docker run --rm --network smarthire \
+	-v "$$(pwd -W 2>/dev/null || pwd)/load/k6:/scripts" grafana/k6:0.57.0
+K6_BASE_URL ?= http://gateway:8080
+
+K6_READ := $(K6) run --summary-export /scripts/out/read-jobs.json /scripts/read-jobs.js -e BASE_URL=$(K6_BASE_URL)
+K6_SUBMIT := $(K6) run --summary-export /scripts/out/submit-applications.json /scripts/submit-applications.js -e BASE_URL=$(K6_BASE_URL)
+
+# Readiness probe of `make load`: $(call load_wait,<gateway url>,<tries>) waits
+# until the gateway is up and candidate answers through it (401 on /v1/cvs
+# without a token). LOAD_READY_URL/LOAD_READY_TRIES only exist to simulate a
+# failed wait after the override; the restore always probes GATEWAY_URL.
+LOAD_READY_URL ?= $(GATEWAY_URL)
+LOAD_READY_TRIES ?= 60
+load_wait = ok=; for i in $$(seq 1 $(2)); do \
+		if curl -fsS -o /dev/null $(1)/healthz 2>/dev/null && \
+			test "$$(curl -s -o /dev/null -w '%{http_code}' $(1)/v1/cvs)" = 401; then ok=1; break; fi; \
+		sleep 1; \
+	done; \
+	[ -n "$$ok" ] || { echo "gateway/candidate not ready at $(1)"; false; }
+
+load-read:
+	@mkdir -p load/k6/out
+	$(K6_READ)
+
+load-submit:
+	@mkdir -p load/k6/out
+	$(K6_SUBMIT)
+
+# Applies docker-compose.load.yml (no rate limits, huge daily quota) to gateway
+# and candidate, runs both scenarios and exits with the first failing status.
+# One shell: the EXIT trap (also reached on INT/TERM) restores the normal
+# config whatever happens after the override, and waits until the gateway and
+# candidate answer again. No $(MAKE) inside, so `make -n load` only prints.
+load:
+	@mkdir -p load/k6/out
+	@restore() { \
+		echo "restoring normal gateway/candidate config"; \
+		$(COMPOSE) up -d --no-deps gateway candidate && { $(call load_wait,$(GATEWAY_URL),60); } && echo "normal config restored"; \
+	}; \
+	trap 'restore' EXIT; trap 'exit 130' INT; trap 'exit 143' TERM; \
+	$(COMPOSE) -f $(COMPOSE_DIR)/docker-compose.load.yml up -d --no-deps gateway candidate || exit $$?; \
+	echo "waiting for gateway and candidate at $(LOAD_READY_URL)"; \
+	{ $(call load_wait,$(LOAD_READY_URL),$(LOAD_READY_TRIES)); } || exit 1; \
+	status=0; \
+	$(K6_READ) || status=$$?; \
+	$(K6_SUBMIT) || { s=$$?; [ $$status -ne 0 ] || status=$$s; }; \
 	exit $$status
 
 logs:

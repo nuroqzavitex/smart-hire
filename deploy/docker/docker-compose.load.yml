@@ -1,0 +1,12 @@
+# Load-test override (make load, spec M5 §6): lifts the gateway rate limits and
+# the candidate daily application quota so k6 measures the services, not the
+# limits. `make load` applies it to gateway and candidate only and restores the
+# normal config afterwards. Never use it for anything but a local load run.
+services:
+  gateway:
+    environment:
+      GATEWAY_RATE_LIMIT_USER_PER_MIN: "1000000"
+      GATEWAY_RATE_LIMIT_LOGIN_PER_MIN: "1000000"
+  candidate:
+    environment:
+      CANDIDATE_DAILY_APPLICATION_QUOTA: "1000000"

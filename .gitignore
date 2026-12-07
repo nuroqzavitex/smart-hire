@@ -19,3 +19,6 @@ __pycache__/
 services/*/gateway
 services/*/server
 services/*/seed
+
+# k6 summaries (make load)
+load/k6/out/
