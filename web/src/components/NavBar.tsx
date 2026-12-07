@@ -1,5 +1,6 @@
 import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
+import { NotificationBell } from '@/components/NotificationBell'
 import { Button } from '@/components/ui/Button'
 
 type Item = { to: string; label: string }
@@ -36,8 +37,7 @@ export function NavBar() {
           </NavLink>
         ))}
         <div className="ml-auto flex items-center gap-3">
-          {/* Notification bell slot (Task 5). */}
-          <div id="nav-bell-slot" />
+          {user && <NotificationBell />}
           {user && (
             <Button variant="ghost" onClick={() => void logout()}>
               Đăng xuất

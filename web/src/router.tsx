@@ -7,6 +7,7 @@ import { CvListPage } from '@/pages/candidate/CvListPage'
 import { RegisterPage } from '@/pages/auth/RegisterPage'
 import { JobDetailPage } from '@/pages/public/JobDetailPage'
 import { JobsPage } from '@/pages/public/JobsPage'
+import { NotificationsPage } from '@/pages/NotificationsPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 
 // Later tasks add routes to Layout's children (before the "*" catch-all).
@@ -33,6 +34,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireRole roles={['candidate']}>
             <CvDetailPage />
+          </RequireRole>
+        ),
+      },
+      {
+        path: 'notifications',
+        element: (
+          <RequireRole roles={['candidate', 'recruiter', 'admin']}>
+            <NotificationsPage />
           </RequireRole>
         ),
       },
