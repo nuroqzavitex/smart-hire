@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { setAccessToken } from '@/auth/session'
@@ -103,5 +103,55 @@ describe('RecruiterJobPage', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('đơn đã thay đổi')
     expect(screen.getByText('Đã chấm điểm')).toBeInTheDocument()
     expect(screen.queryByText('Từ chối', { selector: 'span' })).not.toBeInTheDocument()
+  })
+
+  describe('polling', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('applications tab polls every 5s while one is PENDING, then stops', async () => {
+      setup()
+      let gets = 0
+      server.use(
+        http.get(`${B}/v1/applications`, () => {
+          gets++
+          const status = gets >= 2 ? 'APPLICATION_STATUS_SCREENED' : 'APPLICATION_STATUS_PENDING'
+          return HttpResponse.json({ applications: [app(status)] })
+        }),
+      )
+      renderApp(['/recruiter/jobs/j1'])
+      await screen.findByRole('heading', { name: 'Backend Go' })
+      await userEvent.click(screen.getByRole('tab', { name: 'Đơn ứng tuyển' }))
+      await waitFor(() => expect(gets).toBe(1))
+      await act(() => vi.advanceTimersByTimeAsync(5000))
+      await waitFor(() => expect(gets).toBe(2))
+      await act(() => vi.advanceTimersByTimeAsync(30000))
+      expect(gets).toBe(2)
+    })
+
+    it('applications tab stops polling after 2 minutes', async () => {
+      setup()
+      let gets = 0
+      server.use(
+        http.get(`${B}/v1/applications`, () => {
+          gets++
+          return HttpResponse.json({ applications: [app('APPLICATION_STATUS_SCREENING')] })
+        }),
+      )
+      renderApp(['/recruiter/jobs/j1'])
+      await screen.findByRole('heading', { name: 'Backend Go' })
+      await userEvent.click(screen.getByRole('tab', { name: 'Đơn ứng tuyển' }))
+      await waitFor(() => expect(gets).toBe(1))
+      await act(() => vi.advanceTimersByTimeAsync(125_000))
+      const atStop = gets
+      expect(atStop).toBeGreaterThan(20)
+      expect(atStop).toBeLessThanOrEqual(26)
+      await act(() => vi.advanceTimersByTimeAsync(60_000))
+      expect(gets).toBe(atStop)
+    })
   })
 })

@@ -30,10 +30,12 @@ type Frame = { notification?: { type?: string; title?: string; data?: Record<str
 
 export function useRealtime(opts: {
   enabled: boolean
+  /** Reconnect when the signed-in user changes. */
+  userId?: string
   socketFactory?: (url: string) => WebSocketLike
   schedule?: Schedule
 }): { connected: boolean } {
-  const { enabled } = opts
+  const { enabled, userId } = opts
   const queryClient = useQueryClient()
   const toast = useToast()
   const [connected, setConnected] = useState(false)
@@ -115,7 +117,7 @@ export function useRealtime(opts: {
       }
       setConnected(false)
     }
-  }, [enabled])
+  }, [enabled, userId])
 
   return { connected }
 }

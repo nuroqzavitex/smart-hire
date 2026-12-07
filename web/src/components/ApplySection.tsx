@@ -77,7 +77,7 @@ function ApplyDialog({
   onDone: () => void
 }) {
   const queryClient = useQueryClient()
-  // One key per dialog session: a retry after a network error cannot create a duplicate.
+  // One key per dialog session and CV: a retry after a network error cannot create a duplicate.
   const key = useRef(newIdempotencyKey())
   const [cvId, setCvId] = useState(cvs[0]?.id ?? '')
   const [busy, setBusy] = useState(false)
@@ -109,7 +109,11 @@ function ApplyDialog({
           <select
             id="apply-cv"
             value={cvId}
-            onChange={(e) => setCvId(e.target.value)}
+            onChange={(e) => {
+              // A different CV is a different request: it needs its own key.
+              key.current = newIdempotencyKey()
+              setCvId(e.target.value)
+            }}
             className="block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
           >
             {cvs.map((c) => (

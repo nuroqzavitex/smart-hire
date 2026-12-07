@@ -3,6 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '@/api/client'
 import { ApiError, unwrap } from '@/api/errors'
+import { TagInput } from '@/components/TagInput'
 import { JobCard } from '@/components/JobCard'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -21,6 +22,7 @@ export function JobsPage() {
     q: params.get('q') ?? '',
     location: params.get('location') ?? '',
     level: params.get('level') ?? '',
+    skills: params.getAll('skills'),
   }
   const [draft, setDraft] = useState(filters)
 
@@ -35,6 +37,7 @@ export function JobsPage() {
               q: filters.q || undefined,
               location: filters.location || undefined,
               level: (filters.level || undefined) as Level | undefined,
+              skills: filters.skills.length > 0 ? filters.skills : undefined,
               page_token: pageParam || undefined,
             },
           },
@@ -46,7 +49,10 @@ export function JobsPage() {
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     const next = new URLSearchParams()
-    for (const [k, v] of Object.entries(draft)) if (v) next.set(k, v)
+    if (draft.q) next.set('q', draft.q)
+    if (draft.location) next.set('location', draft.location)
+    if (draft.level) next.set('level', draft.level)
+    for (const sk of draft.skills) next.append('skills', sk)
     setParams(next)
   }
 
@@ -76,6 +82,9 @@ export function JobsPage() {
               </option>
             ))}
           </select>
+        </div>
+        <div className="sm:col-span-3">
+          <TagInput label="Kỹ năng" values={draft.skills} onChange={(skills) => setDraft({ ...draft, skills })} />
         </div>
         <Button type="submit">Tìm kiếm</Button>
       </form>

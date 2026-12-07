@@ -44,9 +44,10 @@ function setup(
     </QueryClientProvider>
   )
   const hook = renderHook(
-    ({ enabled }) =>
+    ({ enabled, userId }) =>
       useRealtime({
         enabled,
+        userId,
         socketFactory: (url) => {
           const s = new FakeSocket(url)
           sockets.push(s)
@@ -59,12 +60,22 @@ function setup(
           return cancel
         },
       }),
-    { wrapper, initialProps: { enabled } },
+    { wrapper, initialProps: { enabled, userId: 'u1' } },
   )
   return { hook, sockets, delays, invalidate, cancel, pending, tickets: () => n }
 }
 
 describe('useRealtime', () => {
+  it('reconnects with a new socket when the user id changes', async () => {
+    const { hook, sockets, tickets } = setup()
+    await waitFor(() => expect(sockets).toHaveLength(1))
+    hook.rerender({ enabled: true, userId: 'u2' })
+    await waitFor(() => expect(sockets).toHaveLength(2))
+    expect(sockets[0].closed).toBe(true)
+    expect(sockets[1].closed).toBe(false)
+    expect(tickets()).toBe(2)
+  })
+
   it('connects with a ticket from POST /v1/ws/ticket', async () => {
     const { hook, sockets } = setup()
     await waitFor(() => expect(sockets).toHaveLength(1))
@@ -106,7 +117,7 @@ describe('useRealtime', () => {
   it('closes the socket when disabled (logout)', async () => {
     const { hook, sockets } = setup()
     await waitFor(() => expect(sockets).toHaveLength(1))
-    hook.rerender({ enabled: false })
+    hook.rerender({ enabled: false, userId: 'u1' })
     expect(sockets[0].closed).toBe(true)
     expect(hook.result.current.connected).toBe(false)
   })

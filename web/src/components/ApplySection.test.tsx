@@ -118,6 +118,27 @@ describe('ApplySection', () => {
     expect(keys[0]).not.toBe(keys[1])
   })
 
+  it('uses a new idempotency key after selecting a different cv', async () => {
+    asRole('candidate')
+    cvs([parsed, { id: 'cv3', file_name: 'two.pdf', status: 'CV_STATUS_PARSED' }])
+    const keys: (string | null)[] = []
+    server.use(
+      http.post(`${API}/applications`, ({ request }) => {
+        keys.push(request.headers.get('Idempotency-Key'))
+        return HttpResponse.json({ error: { code: 'UNAVAILABLE', message: 'x' } }, { status: 503 })
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp(['/jobs/j1'])
+    await user.click(await screen.findByRole('button', { name: 'Ứng tuyển' }))
+    await user.click(await screen.findByRole('button', { name: 'Gửi đơn' }))
+    await screen.findByText(/Hệ thống đang bận/)
+    await user.selectOptions(screen.getByLabelText('Chọn CV'), 'cv3')
+    await user.click(screen.getByRole('button', { name: 'Gửi đơn' }))
+    await waitFor(() => expect(keys).toHaveLength(2))
+    expect(keys[0]).not.toBe(keys[1])
+  })
+
   it('shows "Bạn đã ứng tuyển công việc này" on 409', async () => {
     asRole('candidate')
     cvs([parsed])

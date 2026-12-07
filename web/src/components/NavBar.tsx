@@ -23,8 +23,8 @@ export function NavBar() {
   const items = byRole[user?.role ?? 'guest']
   return (
     <header className="border-b border-slate-200 bg-white">
-      <nav aria-label="Điều hướng chính" className="mx-auto flex max-w-5xl items-center gap-4 px-6 py-3 text-sm">
-        <Link to="/" className="mr-4 text-lg font-semibold text-indigo-700">
+      <nav aria-label="Điều hướng chính" className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 sm:px-6 py-3 text-sm">
+        <Link to="/" className="mr-2 text-lg font-semibold text-indigo-700">
           SmartHire
         </Link>
         {items.map((i) => (

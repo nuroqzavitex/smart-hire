@@ -1,4 +1,5 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
+import { setAccessToken } from '@/auth/session'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/test/server'
@@ -22,5 +23,20 @@ describe('AuthProvider', () => {
     await userEvent.click(logoutBtn)
     await waitFor(() => expect(screen.getByRole('link', { name: 'Đăng nhập' })).toBeInTheDocument())
     expect(queryClient.getQueryData(['secret'])).toBeUndefined()
+  })
+})
+
+describe('AuthProvider user switch', () => {
+  it('clears the query cache when another user signs in while one is signed in', async () => {
+    server.use(
+      http.post(`${API}/refresh`, () =>
+        HttpResponse.json({ access_token: makeJwt({ sub: 'userA', role: 'candidate' }), expires_in: 900 }),
+      ),
+    )
+    const { queryClient } = renderApp(['/nowhere'])
+    await screen.findByRole('button', { name: 'Đăng xuất' })
+    queryClient.setQueryData(['secret'], 'user-A-data')
+    act(() => setAccessToken(makeJwt({ sub: 'userB', role: 'candidate' })))
+    await waitFor(() => expect(queryClient.getQueryData(['secret'])).toBeUndefined())
   })
 })

@@ -22,6 +22,7 @@ Mỗi ADR ghi một quyết định kiến trúc theo khuôn: **Context / Decisi
 | [0012](0012-notification-ws-ticket-email-outbox.md) | Notification — bản sao cục bộ, email outbox, WebSocket qua gateway bằng ticket | M4a |
 | [0013](0013-telemetry-through-otel-collector.md) | Metrics và log đi qua OTel collector tới Prometheus và Loki | M4a |
 | [0014](0014-account-deletion-choreography.md) | Xoá tài khoản bằng saga choreography — Auth chỉ theo dõi, mỗi service tự purge | M4b |
+| [0015](0015-web-spa-vite.md) | Frontend Vite SPA gọi thẳng Gateway — token ở memory, WebSocket bằng ticket | M5 |
 
 ## Chủ đề dự kiến (chưa có số)
 

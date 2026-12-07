@@ -95,6 +95,23 @@ Sau `make seed` có ba tài khoản: admin (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PAS
 
 Lệnh khác: `make test` (unit, không cần Docker), `make test-int` (integration, cần Docker), `make cover-auth` / `make cover-job` / `make cover-candidate` (coverage domain + app, ngưỡng 70%), `make ai-sync ai-lint ai-test ai-test-int ai-cover` (service Python AI, cần Docker cho `ai-test-int` và `ai-cover`), `make search-rebuild` / `make search-reconcile` (read model tìm kiếm JD), `make lint`, `make proto` (buf generate trên `buf.lock` đã commit, rồi gộp OpenAPI), `make proto-deps` (chủ động nâng deps buf, ghi lại `buf.lock`), `make sqlc` (chạy sqlc qua Docker), `make migrate`, `make logs`.
 
+## Web app, E2E và load test
+
+**Web app (M5, [ADR 0015](docs/adr/0015-web-spa-vite.md)).** SPA Vite + React 19 + TypeScript (React Router, TanStack Query, Tailwind), gọi thẳng Gateway. Access token chỉ ở memory, cookie refresh khôi phục phiên, WebSocket dùng ticket một lần.
+
+```bash
+make infra-up obs-up up migrate seed   # `up` cũng bật service web
+make web-up                            # chỉ build và chạy riêng web
+make web-install web-dev               # dev server ở :3001 (cần Node + pnpm)
+make web-test web-lint web-gen         # Vitest (coverage >= 60%) | ESLint + tsc | sinh lại type API từ gateway.yaml
+```
+
+Mở **http://localhost:3001** (phải là `localhost`, không dùng `127.0.0.1` vì Origin allow-list của Gateway). Luồng demo: đăng ký candidate, tải CV PDF lên và chờ thẻ chuyển `PARSED` (cập nhật qua WebSocket), xem job gợi ý, ứng tuyển; đăng nhập recruiter (`recruiter@smarthire.local` / `Password123!`) để đăng JD, xem ứng viên và đổi trạng thái đơn; chuông thông báo của candidate tăng theo.
+
+**E2E.** `make e2e` chạy Playwright + axe (chromium, 1 worker) trên stack đang chạy, gồm luồng recruiter, candidate, xoá tài khoản, route guard và kiểm tra a11y. Không chạy trong CI.
+
+**Load test.** `make load` (hoặc `make load-read` / `make load-submit`) chạy k6 trong container trên mạng `smarthire`: bật `deploy/docker/docker-compose.load.yml` (nới rate limit và quota), chạy kịch bản, rồi luôn khôi phục cấu hình thường. Kết quả gần nhất ([báo cáo](docs/perf/2026-12-07-k6-baseline.md), laptop chạy ~25 container nên không đại diện cho production): nộp đơn 100 req/s có p95 khoảng 11 ms và cả 3000 saga tới `SCREENED` trong khoảng 24 s (worker khoảng 56 saga/s); đọc `GET /v1/jobs` p95 25 ms nhưng ngưỡng `checks` trượt, vì OpenSearch client của Job dùng transport mặc định của Go (2 kết nối idle mỗi host) nên cạn cổng (TIME_WAIT), breaker mở và search rơi về Postgres. Đây là vấn đề đã biết, để xử lý sau.
+
 ## URL local
 
 Mọi cổng publish ra host đều bind vào `127.0.0.1`.
@@ -102,6 +119,7 @@ Mọi cổng publish ra host đều bind vào `127.0.0.1`.
 | Thành phần | URL | Ghi chú |
 |---|---|---|
 | Gateway | http://localhost:8080 | `/healthz`, `/readyz`, `/v1/...` |
+| Web app | http://localhost:3001 | phải dùng `localhost` (không phải `127.0.0.1`), xem ADR 0015 |
 | Grafana | http://localhost:3000 | anonymous Admin, datasource Tempo có sẵn |
 | Tempo | http://localhost:3200 | API truy vấn trace |
 | OTel Collector | `localhost:4317` | OTLP gRPC |
@@ -131,7 +149,7 @@ Xem trace của một request: gọi `GET /v1/me`, mở Grafana → Explore → 
 | M3 | Application + Saga (orchestration) + resilience: nộp đơn 202 + Idempotency-Key, worker saga có lease/recovery, quota ở Candidate có bù trừ, AI lỗi → `NEEDS_MANUAL_REVIEW`, `make chaos-ai` | ✅ |
 | M4a | Notification (in-app, WebSocket qua ticket, email outbox + Mailpit) + observability (metrics/log qua OTel collector → Prometheus/Loki, dashboard, alert, `make obs-check`) | ✅ |
 | M4b | Saga xoá tài khoản (choreography, `user.deleted` / `user.data_purged`, denylist ở Gateway, tracker + alert + runbook) | ✅ |
-| M5 | Frontend tối giản + E2E + k6 + video demo | Chưa bắt đầu |
+| M5 | Frontend Vite SPA tối giản + E2E Playwright + load test k6 (video demo còn lại) | ✅ |
 | M6 | (tuỳ chọn) Helm/K8s | Chưa bắt đầu |
 
 ## Tài liệu
@@ -148,6 +166,7 @@ Xem trace của một request: gọi `GET /v1/me`, mở Grafana → Explore → 
   - [0008 — Upload CV bằng presigned URL (valet key) + MinIO](docs/adr/0008-presigned-upload-valet-key.md)
   - [0009 — CQRS cho tìm kiếm JD — read model OpenSearch + projector](docs/adr/0009-cqrs-job-search-read-model.md)
   - [0010 — Matching CV ↔ JD — embedding Gemini, Qdrant, điểm tính sẵn](docs/adr/0010-ai-matching.md)
+  - [0015 — Frontend Vite SPA gọi thẳng Gateway](docs/adr/0015-web-spa-vite.md) (0011–0014: xem mục lục ADR)
 - Thiết kế M0: [`docs/superpowers/specs/2026-11-08-m0-foundation-auth-gateway-design.md`](docs/superpowers/specs/2026-11-08-m0-foundation-auth-gateway-design.md)
 - Thiết kế M1a: [`docs/superpowers/specs/2026-11-10-m1a-events-job-design.md`](docs/superpowers/specs/2026-11-10-m1a-events-job-design.md); plan: [`docs/superpowers/plans/2026-11-10-m1a-events-job.md`](docs/superpowers/plans/2026-11-10-m1a-events-job.md)
 - Thiết kế M1b: [`docs/superpowers/specs/2026-11-11-m1b-candidate-ai-parse-design.md`](docs/superpowers/specs/2026-11-11-m1b-candidate-ai-parse-design.md); plan: [`docs/superpowers/plans/2026-11-11-m1b-candidate-ai.md`](docs/superpowers/plans/2026-11-11-m1b-candidate-ai.md)
@@ -155,5 +174,6 @@ Xem trace của một request: gọi `GET /v1/me`, mở Grafana → Explore → 
 - Thiết kế M2b: [`docs/superpowers/specs/2026-11-20-m2b-matching-design.md`](docs/superpowers/specs/2026-11-20-m2b-matching-design.md); plan: [`docs/superpowers/plans/2026-11-20-m2b-matching.md`](docs/superpowers/plans/2026-11-20-m2b-matching.md)
 - Thiết kế M4a: [`docs/superpowers/specs/2026-11-23-m4a-notification-observability-design.md`](docs/superpowers/specs/2026-11-23-m4a-notification-observability-design.md); plan: [`docs/superpowers/plans/2026-11-23-m4a-notification-observability.md`](docs/superpowers/plans/2026-11-23-m4a-notification-observability.md)
 - Thiết kế M4b: [`docs/superpowers/specs/2026-11-24-m4b-account-deletion-design.md`](docs/superpowers/specs/2026-11-24-m4b-account-deletion-design.md); plan: [`docs/superpowers/plans/2026-11-24-m4b-account-deletion.md`](docs/superpowers/plans/2026-11-24-m4b-account-deletion.md)
+- Thiết kế M5: [`docs/superpowers/specs/2026-12-07-m5-web-e2e-load-design.md`](docs/superpowers/specs/2026-12-07-m5-web-e2e-load-design.md); plan: [`docs/superpowers/plans/2026-12-07-m5-web-e2e-load.md`](docs/superpowers/plans/2026-12-07-m5-web-e2e-load.md)
 - Thiết kế M3: [`docs/superpowers/specs/2026-11-23-m3-application-saga-design.md`](docs/superpowers/specs/2026-11-23-m3-application-saga-design.md); plan: [`docs/superpowers/plans/2026-11-23-m3-application-saga.md`](docs/superpowers/plans/2026-11-23-m3-application-saga.md)
 - OpenAPI của Gateway: [`contracts/openapi/gateway.yaml`](contracts/openapi/gateway.yaml)

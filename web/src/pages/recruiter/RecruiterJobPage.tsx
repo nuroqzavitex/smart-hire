@@ -13,8 +13,11 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Spinner } from '@/components/ui/Spinner'
 import { nextStatuses } from '@/lib/transitions'
+import { CV_POLL_MAX_MS, CV_POLL_MS } from '@/pages/candidate/polling'
 
 type AppStatus = components['schemas']['v1ApplicationStatus']
+
+const SCORING = new Set(['APPLICATION_STATUS_PENDING', 'APPLICATION_STATUS_SCREENING'])
 
 const short = (id?: string) => (id ?? '').slice(0, 8)
 
@@ -66,9 +69,16 @@ function Applications({ jobId }: { jobId: string }) {
   const qc = useQueryClient()
   const toast = useToast()
   const key = ['applications', { jobId }]
+  const [startedAt] = useState(() => Date.now())
   const query = useQuery({
     queryKey: key,
     queryFn: async () => unwrap(await api.GET('/v1/applications', { params: { query: { job_id: jobId } } })),
+    // Scoring is a system transition with no realtime event for the recruiter: poll until it ends.
+    refetchInterval: (q) => {
+      const scoring = q.state.data?.applications?.some((a) => SCORING.has(a.status ?? ''))
+      if (!scoring) return false
+      return Date.now() - startedAt < CV_POLL_MAX_MS ? CV_POLL_MS : false
+    },
   })
   const change = useMutation({
     mutationFn: async (v: { id: string; status: AppStatus }) =>

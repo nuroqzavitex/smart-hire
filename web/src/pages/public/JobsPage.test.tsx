@@ -47,6 +47,25 @@ describe('JobsPage', () => {
     })
   })
 
+  it('filters by skills, sends them repeated and syncs them to the url', async () => {
+    guest()
+    const seen: URL[] = []
+    server.use(
+      http.get(`${API}/jobs`, ({ request }) => {
+        seen.push(new URL(request.url))
+        return HttpResponse.json({ jobs: [job('j1', 'Backend Go')] })
+      }),
+    )
+    const { router } = renderApp(['/jobs'])
+    await screen.findByText('Backend Go')
+    const input = screen.getByLabelText('Kỹ năng')
+    await userEvent.type(input, 'go{Enter}')
+    await userEvent.type(input, 'sql{Enter}')
+    await userEvent.click(screen.getByRole('button', { name: 'Tìm kiếm' }))
+    await waitFor(() => expect(router.state.location.search).toBe('?skills=go&skills=sql'))
+    await waitFor(() => expect(seen[seen.length - 1].searchParams.getAll('skills')).toEqual(['go', 'sql']))
+  })
+
   it('loads more with page_token', async () => {
     guest()
     server.use(

@@ -5,6 +5,7 @@ import { RequireRole } from '@/auth/RequireRole'
 import { CvDetailPage } from '@/pages/candidate/CvDetailPage'
 import { ApplicationsPage } from '@/pages/candidate/ApplicationsPage'
 import { CvListPage } from '@/pages/candidate/CvListPage'
+import { RedirectIfAuthenticated } from '@/pages/auth/RedirectIfAuthenticated'
 import { RegisterPage } from '@/pages/auth/RegisterPage'
 import { JobDetailPage } from '@/pages/public/JobDetailPage'
 import { JobsPage } from '@/pages/public/JobsPage'
@@ -22,8 +23,18 @@ export const routes: RouteObject[] = [
     element: <Layout />,
     children: [
       { index: true, element: <Navigate to="/jobs" replace /> },
-      { path: 'login', element: <LoginPage /> },
-      { path: 'register', element: <RegisterPage /> },
+      { path: 'login', element: (
+          <RedirectIfAuthenticated>
+            <LoginPage />
+          </RedirectIfAuthenticated>
+        ),
+      },
+      { path: 'register', element: (
+          <RedirectIfAuthenticated>
+            <RegisterPage />
+          </RedirectIfAuthenticated>
+        ),
+      },
       { path: 'jobs', element: <JobsPage /> },
       { path: 'jobs/:id', element: <JobDetailPage /> },
       {
