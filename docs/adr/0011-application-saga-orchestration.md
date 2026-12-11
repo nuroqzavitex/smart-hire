@@ -38,3 +38,7 @@ JD bị đóng hoặc xoá giữa chừng cũng dẫn tới bù trừ: Applicati
 - Các bước là lời gọi đồng bộ: Candidate sập thì saga chờ và thử lại, tới deadline thì bù trừ. Command/reply qua Kafka tách rời hơn nhưng cần thêm khoảng 4 topic, schema, consumer và outbox ở Candidate, cùng timeout tự cài đặt.
 - Mỗi bước saga có một span (`saga <STEP>`), là cha của các lời gọi gRPC trong bước, và một log Info ghi kết quả. Event do bước phát ra mang trace của span đó. Chưa có metrics `saga_instances{state}` / `circuit_breaker_state` (để M4).
 - Phase 2 có thể thay worker bằng Temporal mà giữ nguyên các bước và RPC quota.
+
+## Cập nhật 2026-12-11
+
+Worker saga một goroutine chỉ xử lý ~56 saga/s, thấp hơn tốc độ nộp 100 đơn/s, nên đơn cuối phải chờ ~23 s để `SCREENED` (`docs/perf/2026-12-07-k6-baseline.md`). Worker nay chạy `APPLICATION_SAGA_WORKERS` vòng lặp song song (mặc định 4, >= 1); `FOR UPDATE SKIP LOCKED` chia việc giữa các vòng, `Wake()` đánh thức mọi vòng, `Run` chỉ trả về khi mọi vòng đã thoát, và pool Postgres có sàn `SagaWorkers+8`. Đo lại: p95 từ nộp tới `SCREENED` 0,40 s, saga cuối xong 0,2 s sau đơn cuối. Hàm ý cho phần "nhiều replica" ở trên: thêm vòng lặp trong một tiến trình cùng dùng cơ chế lease/SKIP LOCKED như thêm replica.

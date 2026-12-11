@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -178,9 +179,11 @@ func (f *fakeQuota) releasedIDs() []uuid.UUID {
 	return append([]uuid.UUID(nil), f.released...)
 }
 
-type fakeScorer struct{}
+// fakeScorer counts calls so tests can prove SCORE ran once per saga.
+type fakeScorer struct{ calls atomic.Int64 }
 
-func (fakeScorer) Score(context.Context, uuid.UUID, uuid.UUID) (app.Score, error) {
+func (f *fakeScorer) Score(context.Context, uuid.UUID, uuid.UUID) (app.Score, error) {
+	f.calls.Add(1)
 	return app.Score{Value: 72.25, Breakdown: []byte(`{"matched_skills":["Go"]}`), ModelVersion: "fake-hash@768"}, nil
 }
 
@@ -188,6 +191,7 @@ type env struct {
 	svc       *app.Service
 	clock     *clock
 	quota     *fakeQuota
+	scorer    *fakeScorer
 	recruiter uuid.UUID
 	apps      *postgres.ApplicationRepo
 	sagas     *postgres.SagaRepo
@@ -199,6 +203,7 @@ func newEnv(t *testing.T) *env {
 	e := &env{
 		clock:     &clock{t: time.Now().UTC().Truncate(time.Microsecond)},
 		quota:     &fakeQuota{},
+		scorer:    &fakeScorer{},
 		recruiter: uuid.New(),
 		apps:      postgres.NewApplicationRepo(pool),
 		sagas:     postgres.NewSagaRepo(pool),
@@ -213,7 +218,7 @@ func newEnv(t *testing.T) *env {
 		Jobs:         fakeJobs{recruiter: e.recruiter},
 		CVs:          fakeCVs{},
 		Quota:        e.quota,
-		Scorer:       fakeScorer{},
+		Scorer:       e.scorer,
 		Purger:       postgres.NewPurgeRepo(pool),
 		Now:          e.clock.Now,
 		SagaDeadline: time.Minute,

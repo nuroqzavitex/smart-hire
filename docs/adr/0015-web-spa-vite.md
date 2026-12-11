@@ -28,7 +28,7 @@ Gateway đã được thiết kế cho trình duyệt từ M0: CORS có `allow-c
 - Token ở memory nên tải lại trang luôn tốn một lần refresh, và mỗi tab giữ phiên riêng. Đổi lại, XSS không đọc được refresh token (cookie `HttpOnly`) và không có token dài hạn nào trong storage.
 - Upload CV: trình duyệt PUT thẳng lên URL presigned của MinIO (`127.0.0.1:9000`), nên phụ thuộc CORS của MinIO (đã được E2E xác nhận).
 - Frontend là ràng buộc mới cho hợp đồng API: đổi proto mà không chạy `make web-gen` sẽ làm CI web đỏ.
-- Load test trên laptop (~25 container) cho thấy một lỗi backend đã có sẵn, ghi ở báo cáo và để xử lý sau: OpenSearch client của Job dùng transport mặc định của Go (2 kết nối idle mỗi host) nên cạn cổng (TIME_WAIT), breaker mở và search rơi về Postgres.
+- Load test trên laptop (~25 container) cho thấy một lỗi backend đã có sẵn, ghi ở báo cáo và để xử lý sau: OpenSearch client của Job dùng transport mặc định của Go (2 kết nối idle mỗi host) nên cạn cổng (TIME_WAIT), breaker mở và search rơi về Postgres. Đã sửa ngày 2026-12-11 (transport riêng có pool, `JOB_OPENSEARCH_MAX_IDLE_CONNS`), xem ADR 0009 và báo cáo perf.
 
 ## Alternatives considered
 

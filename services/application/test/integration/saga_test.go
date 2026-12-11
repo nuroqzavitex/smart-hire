@@ -277,6 +277,7 @@ func TestProcessDue_ConcurrentWorkersClaimDisjointSagas(t *testing.T) {
 		}
 	}
 
+	assert.Equal(t, int64(sagas), e.scorer.calls.Load(), "SCORE ran once per saga")
 	reserved := map[uuid.UUID]int{}
 	e.quota.mu.Lock()
 	for _, id := range e.quota.reserved {

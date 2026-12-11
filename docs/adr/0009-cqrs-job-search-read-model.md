@@ -69,3 +69,7 @@
 - **Projector chạy trong `job-server`**: ít container hơn nhưng không scale/tắt riêng được, mất ý nghĩa tách đọc/ghi.
 - **Bump `job.*` lên v2 để thêm `published_at`**: đúng theo sách nhưng không có consumer nào khác cần bảo vệ; trường tuỳ chọn ở v1 tương thích ngược.
 - **Postgres-only nâng cấp (pg_trgm, unaccent tốt hơn)**: rẻ hơn nhưng không có facet/đồng nghĩa và không thể hiện pattern CQRS mà milestone nhắm tới.
+
+## Cập nhật 2026-12-11
+
+Lần đo k6 đầu tiên (`docs/perf/2026-12-07-k6-baseline.md`) cho thấy client OpenSearch của Job dùng `http.DefaultTransport` (2 kết nối idle mỗi host), nên dưới tải ~3 700 req/s dải cổng tạm cạn (TIME_WAIT), breaker mở sau ~25 s và 84 % request rơi về fallback Postgres. Breaker và fallback chạy đúng thiết kế, nhưng read model gần như không được dùng. Đã sửa: client có `http.Transport` riêng với `MaxIdleConns` = `MaxIdleConnsPerHost` = `JOB_OPENSEARCH_MAX_IDLE_CONNS` (mặc định 128). Đo lại: 0 TIME_WAIT, breaker không mở, 100 % response từ read model, p95 44 ms.
