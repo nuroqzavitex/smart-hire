@@ -108,7 +108,7 @@ func setup(ctx context.Context, ctr *tcpostgres.PostgresContainer) error {
 		return fmt.Errorf("migrate up: %w", err)
 	}
 	_, _ = mg.Close()
-	pool, err = postgres.NewPool(ctx, dsn)
+	pool, err = postgres.NewPool(ctx, dsn, 12)
 	return err
 }
 

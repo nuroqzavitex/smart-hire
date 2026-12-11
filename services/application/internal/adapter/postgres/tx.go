@@ -15,11 +15,14 @@ import (
 )
 
 // NewPool opens a pgx pool with OpenTelemetry tracing and verifies it.
-func NewPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
+func NewPool(ctx context.Context, dsn string, minMaxConns int32) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		return nil, fmt.Errorf("parse dsn: %w", err)
 	}
+	// pgx defaults to max(4, NumCPU); concurrent saga loops, gRPC handlers
+	// and the outbox relay share the pool, so never go below minMaxConns.
+	cfg.MaxConns = max(cfg.MaxConns, minMaxConns)
 	cfg.ConnConfig.Tracer = otelpgx.NewTracer()
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {

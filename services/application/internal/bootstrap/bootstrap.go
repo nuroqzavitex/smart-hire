@@ -43,6 +43,10 @@ import (
 const (
 	serviceName     = "application"
 	shutdownTimeout = 30 * time.Second
+
+	// poolHeadroom is the number of Postgres connections kept for gRPC
+	// handlers, the outbox relay and consumers on top of one per saga loop.
+	poolHeadroom    = 8
 	verifierMaxWait = 30 * time.Second
 	readHeaderLimit = 5 * time.Second
 )
@@ -85,7 +89,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 		}
 	}()
 
-	pool, err := postgres.NewPool(ctx, cfg.DBDSN)
+	pool, err := postgres.NewPool(ctx, cfg.DBDSN, int32(cfg.SagaWorkers)+poolHeadroom) //nolint:gosec // SagaWorkers is a small worker count
 	if err != nil {
 		return err
 	}
@@ -135,7 +139,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 		SagaBatch:           cfg.SagaBatch,
 		ScoreNotFoundWindow: cfg.ScoreNotFoundWindow,
 	})
-	worker = app.NewWorker(svc, cfg.SagaPoll, log)
+	worker = app.NewWorker(svc, cfg.SagaPoll, cfg.SagaWorkers, log)
 
 	jobEvents, err := kafka.NewConsumer(kafka.ConsumerConfig{
 		Brokers: cfg.KafkaBrokers,

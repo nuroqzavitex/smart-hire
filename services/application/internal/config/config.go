@@ -3,6 +3,7 @@
 package config
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/nuroqzavitex/smarthire/pkg/config"
@@ -35,6 +36,7 @@ type Config struct {
 
 	// Submit saga worker (ADR 0011).
 	SagaPoll            time.Duration `env:"SAGA_POLL" envDefault:"500ms"`
+	SagaWorkers         int           `env:"SAGA_WORKERS" envDefault:"4"`
 	SagaBatch           int           `env:"SAGA_BATCH" envDefault:"10"`
 	SagaLease           time.Duration `env:"SAGA_LEASE" envDefault:"30s"`
 	SagaDeadline        time.Duration `env:"SAGA_DEADLINE" envDefault:"10m"`
@@ -46,6 +48,9 @@ func Load() (Config, error) {
 	var c Config
 	if err := config.Load(EnvPrefix, &c); err != nil {
 		return Config{}, err
+	}
+	if c.SagaWorkers < 1 {
+		return Config{}, fmt.Errorf("config: %s_SAGA_WORKERS must be >= 1, got %d", EnvPrefix, c.SagaWorkers)
 	}
 	return c, nil
 }

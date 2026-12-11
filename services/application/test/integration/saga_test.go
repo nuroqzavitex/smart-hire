@@ -246,3 +246,51 @@ func TestSaga_JobClosedBeforeSagaExistedCompensates(t *testing.T) {
 	_, err = e.svc.Submit(asCandidate(uuid.New()), app.SubmitInput{JobID: a.JobID, CVID: uuid.New(), IdempotencyKey: "k"})
 	assert.ErrorIs(t, err, apperr.ErrConflict, "new applications to the closed job are refused")
 }
+
+func TestProcessDue_ConcurrentWorkersClaimDisjointSagas(t *testing.T) {
+	e := newEnv(t)
+	const sagas, workers = 40, 4
+	ids := make([]uuid.UUID, sagas)
+	for i := range ids {
+		ids[i] = e.submit(t)
+	}
+	var wg sync.WaitGroup
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				n, err := e.svc.ProcessDue(context.Background())
+				assert.NoError(t, err)
+				if err != nil || n == 0 {
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	for { // a worker may stop on an empty claim while another still holds a step
+		n, err := e.svc.ProcessDue(context.Background())
+		require.NoError(t, err)
+		if n == 0 {
+			break
+		}
+	}
+
+	reserved := map[uuid.UUID]int{}
+	e.quota.mu.Lock()
+	for _, id := range e.quota.reserved {
+		reserved[id]++
+	}
+	e.quota.mu.Unlock()
+	for _, id := range ids {
+		assert.Equal(t, 1, reserved[id], "RESERVE_QUOTA ran once per saga")
+		a, err := e.apps.Get(context.Background(), id)
+		require.NoError(t, err)
+		assert.Equal(t, domain.StatusScreened, a.Status)
+		assert.Equal(t, int64(3), a.Version, "each step ran exactly once")
+		s, err := e.sagas.GetByApplication(context.Background(), id)
+		require.NoError(t, err)
+		assert.Equal(t, domain.SagaCompleted, s.State)
+	}
+}
