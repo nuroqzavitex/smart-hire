@@ -62,7 +62,7 @@ func RunProjector(ctx context.Context, cfg config.ProjectorConfig) error {
 			log.Warn("otel shutdown", "err", err)
 		}
 	}()
-	client, err := opensearch.New(cfg.OpenSearchURL)
+	client, err := opensearch.New(cfg.OpenSearchURL, cfg.OpenSearchMaxIdleConns)
 	if err != nil {
 		return err
 	}
@@ -172,7 +172,7 @@ func projectorDeps(ctx context.Context, cfg config.ProjectorConfig) (*pgxpool.Po
 	if err != nil {
 		return nil, nil, err
 	}
-	client, err := opensearch.New(cfg.OpenSearchURL)
+	client, err := opensearch.New(cfg.OpenSearchURL, cfg.OpenSearchMaxIdleConns)
 	if err != nil {
 		pool.Close()
 		return nil, nil, err

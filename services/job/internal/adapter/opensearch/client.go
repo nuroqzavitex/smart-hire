@@ -28,6 +28,8 @@ const (
 	IndexPrefix = projection.IndexPrefix
 )
 
+const defaultMaxIdleConns = 128
+
 //go:embed index.json
 var indexDefinition []byte
 
@@ -36,9 +38,17 @@ type Client struct{ os *osgo.Client }
 
 // New builds a client for the cluster at baseURL. Client-side retries are
 // off: the projector retries through the Kafka consumer and searches go
-// through the circuit breaker.
-func New(baseURL string) (*Client, error) {
-	c, err := osgo.NewClient(osgo.Config{Addresses: []string{baseURL}, DisableRetry: true})
+// through the circuit breaker. The transport keeps up to maxIdleConns idle
+// connections to the host (values <= 0 mean 128); Go's default of 2 per host
+// churns sockets into TIME_WAIT under concurrent searches.
+func New(baseURL string, maxIdleConns int) (*Client, error) {
+	if maxIdleConns <= 0 {
+		maxIdleConns = defaultMaxIdleConns
+	}
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.MaxIdleConns = maxIdleConns
+	t.MaxIdleConnsPerHost = maxIdleConns
+	c, err := osgo.NewClient(osgo.Config{Addresses: []string{baseURL}, DisableRetry: true, Transport: t})
 	if err != nil {
 		return nil, fmt.Errorf("opensearch client: %w", err)
 	}

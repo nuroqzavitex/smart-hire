@@ -47,7 +47,7 @@ func resetIndices(t *testing.T) *opensearch.Client {
 			osDo(t, http.MethodDelete, "/"+idx, "")
 		}
 	}
-	c, err := opensearch.New(osURL)
+	c, err := opensearch.New(osURL, 0)
 	require.NoError(t, err)
 	require.NoError(t, c.EnsureIndex(context.Background()))
 	return c

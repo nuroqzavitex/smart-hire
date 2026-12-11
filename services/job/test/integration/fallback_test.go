@@ -25,7 +25,7 @@ func TestListOpen_FallbackWhenOpenSearchStops(t *testing.T) {
 	url, stop, err := startOpenSearch(ctx)
 	require.NoError(t, err)
 	defer stop()
-	c, err := opensearch.New(url)
+	c, err := opensearch.New(url, 0)
 	require.NoError(t, err)
 	require.NoError(t, c.EnsureIndex(ctx))
 

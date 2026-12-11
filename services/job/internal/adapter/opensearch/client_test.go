@@ -6,14 +6,19 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/nuroqzavitex/smarthire/services/job/internal/adapter/opensearch"
+	"github.com/nuroqzavitex/smarthire/services/job/internal/app"
 	"github.com/nuroqzavitex/smarthire/services/job/internal/projection"
 )
 
@@ -30,7 +35,7 @@ func TestPut_ExternalVersionAndConflict(t *testing.T) {
 		_, _ = w.Write([]byte(`{}`))
 	}))
 	defer srv.Close()
-	c, err := opensearch.New(srv.URL)
+	c, err := opensearch.New(srv.URL, 0)
 	require.NoError(t, err)
 
 	d := projection.Document{JobID: "j1", Version: 7, Status: "closed"}
@@ -67,4 +72,39 @@ func TestTransient_Classification(t *testing.T) {
 	} {
 		assert.Equal(t, c.want, opensearch.Transient(c.err), "%v", c.err)
 	}
+}
+
+func TestClient_ReusesConnectionsUnderConcurrency(t *testing.T) {
+	var conns atomic.Int64
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		time.Sleep(10 * time.Millisecond) // keep requests overlapping
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"hits":{"hits":[]},"aggregations":{}}`))
+	}))
+	srv.Config.ConnState = func(_ net.Conn, s http.ConnState) {
+		if s == http.StateNew {
+			conns.Add(1)
+		}
+	}
+	srv.Start()
+	defer srv.Close()
+	c, err := opensearch.New(srv.URL, 128)
+	require.NoError(t, err)
+
+	const workers, rounds = 32, 10
+	for range rounds {
+		var wg sync.WaitGroup
+		for range workers {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				_, err := c.Search(context.Background(), app.SearchQuery{Size: 20})
+				assert.NoError(t, err)
+			}()
+		}
+		wg.Wait()
+	}
+	t.Logf("new connections: %d", conns.Load())
+	assert.LessOrEqual(t, conns.Load(), int64(workers))
 }

@@ -97,7 +97,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 
 	// Building the client does not connect: OpenSearch being down only
 	// degrades ListJobs to the Postgres fallback (ADR 0009).
-	osClient, err := opensearch.New(cfg.OpenSearchURL)
+	osClient, err := opensearch.New(cfg.OpenSearchURL, cfg.OpenSearchMaxIdleConns)
 	if err != nil {
 		return err
 	}
